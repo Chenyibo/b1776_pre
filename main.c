@@ -5,27 +5,33 @@
 
 #include "daemon.h"
 #include "player.h"
+#include "radio.h"
 
 int main(int argc, char *argv[]) {
   const char *music_dir = MUSIC_DIR;
   int opt;
+  int radio_mode = 0;
 
   // Parse command line options
-  while ((opt = getopt(argc, argv, "d:h")) != -1) {
+  while ((opt = getopt(argc, argv, "d:hr")) != -1) {
     switch (opt) {
     case 'd':
       music_dir = optarg;
       break;
+    case 'r':
+      radio_mode = 1;
+      break;
     case 'h':
-      printf("Usage: %s [-d directory] [-h] [next|status|stop]\n", argv[0]);
+      printf("Usage: %s [-d directory] [-r] [-h] [next|status|stop]\n", argv[0]);
       printf("  -h: Show this help message\n");
       printf("  -d directory: Specify music directory\n");
+      printf("  -r: Radio mode - select a radio station\n");
       printf("  status: Show current status\n");
       printf("  next: Skip to next song\n");
       printf("  stop: Stop the daemon\n");
       return 0;
     default:
-      fprintf(stderr, "Usage: %s [-d directory] [-h] [stop|status|next]\n",
+      fprintf(stderr, "Usage: %s [-d directory] [-r] [-h] [stop|status|next]\n",
               argv[0]);
       return 1;
     }
@@ -78,7 +84,23 @@ int main(int argc, char *argv[]) {
     }
   }
 
-  // Start the daemon if no other commands and not running
-  start_daemon(music_dir);
+  // Handle radio mode
+  if (radio_mode) {
+    Station stations[MAX_STATIONS];
+    int count = get_stations(stations, MAX_STATIONS, "lofi");
+    if (count == 0) {
+      printf("No stations found\n");
+      return 1;
+    }
+    int selected = select_station(stations, count);
+    if (selected < 0) {
+      printf("No station selected\n");
+      return 1;
+    }
+    start_radio_daemon(stations[selected].url, stations[selected].name);
+  } else {
+    // Start the daemon if no other commands and not running
+    start_daemon(music_dir);
+  }
   return 0;
 }
